@@ -24,6 +24,36 @@ class TestCore(object):
     def f(self, *args):
         return os.path.join(os.path.dirname(os.path.realpath(__file__)), "files", *args)
 
+    @pytest.mark.parametrize("item_schema, items, duplicate_path, previous_path", [
+        ({"type": "str", "unique": True}, ["red", "green", "red"], "/2", "/0"),
+        (
+            {"type": "map", "mapping": {"color": {"type": "str", "unique": True}}},
+            [{"color": "red"}, {"color": "green"}, {"color": "red"}],
+            "/2/color",
+            "/0/color",
+        ),
+    ])
+    def test_sequence_unique_errors_are_structured(self, item_schema, items, duplicate_path, previous_path):
+        schema = {"type": "seq", "sequence": [item_schema]}
+        core = Core(source_data=items, schema_data=schema)
+
+        with pytest.raises(SchemaError):
+            core.validate()
+
+        assert len(core.validation_errors_exceptions) == 1
+        error = core.validation_errors_exceptions[0]
+        assert isinstance(error, SchemaError.SchemaErrorEntry)
+        assert error.path == duplicate_path
+        assert error.prev_path == previous_path
+        assert error.duplicate == "red"
+        assert core.validation_errors == [
+            "Value 'red' is not unique. Previous path: '{}'. Path: '{}'".format(previous_path, duplicate_path)
+        ]
+
+        control = Core(source_data=items[:2], schema_data=schema)
+        assert control.validate() == items[:2]
+        assert control.validation_errors == []
+
     def test_create_empty_core_object(self, tmpdir):
         """
         If createing a core object without any source or schema file an exception should be raised.

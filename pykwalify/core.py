@@ -465,11 +465,8 @@ class Core(object):
                 log.debug(u" * star rule", "...")
                 ok_values.append(True)
 
-        for _error in unique_errors:
-            self.errors.append(_error)
-
-        for _error in map_unique_errors:
-            self.errors.append(_error)
+        self.errors.extend(unique_errors.values())
+        self.errors.extend(map_unique_errors.values())
 
         log.debug(u" * ok : %s", ok_values)
 
